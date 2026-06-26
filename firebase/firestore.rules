@@ -1,0 +1,35 @@
+/// Regole Firestore consigliate per NOX.
+/// Deploy: firebase deploy --only firestore:rules
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Profilo utente: solo il proprietario può scrivere, tutti gli autenticati possono leggere profili pubblici.
+    match /users/{uid} {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null && request.auth.uid == uid;
+      allow update: if request.auth != null && request.auth.uid == uid;
+      allow delete: if request.auth != null && request.auth.uid == uid;
+    }
+
+    // Eventi/serate: lettura pubblica, scrittura solo utenti autenticati (PR in futuro).
+    match /events/{id} {
+      allow read: if true;
+      allow write: if request.auth != null;
+    }
+
+    // Locali
+    match /locali/{id} {
+      allow read: if true;
+      allow write: if request.auth != null;
+    }
+
+    // Prenotazioni: solo il proprietario.
+    match /bookings/{id} {
+      allow read, write: if request.auth != null
+        && request.auth.uid == resource.data.userId;
+      allow create: if request.auth != null
+        && request.auth.uid == request.resource.data.userId;
+    }
+  }
+}

@@ -1,0 +1,42 @@
+[debug] [2026-06-23T11:33:44.252Z] ----------------------------------------------------------------------
+[debug] [2026-06-23T11:33:44.254Z] Command:       C:\Program Files\nodejs\node.exe C:\Users\phong\AppData\Roaming\npm\node_modules\firebase-tools\lib\bin\firebase.js login
+[debug] [2026-06-23T11:33:44.255Z] CLI Version:   15.22.1
+[debug] [2026-06-23T11:33:44.255Z] Platform:      win32
+[debug] [2026-06-23T11:33:44.255Z] Node Version:  v26.3.1
+[debug] [2026-06-23T11:33:44.255Z] Detected Agent: unknown
+[debug] [2026-06-23T11:33:44.255Z] Time:          Tue Jun 23 2026 13:33:44 GMT+0200 (Ora legale dell’Europa centrale)
+[debug] [2026-06-23T11:33:44.255Z] ----------------------------------------------------------------------
+[debug] 
+[info] i  The Firebase CLI’s MCP server feature can optionally make use of Gemini in Firebase. Learn more about Gemini in Firebase and how it uses your data: https://firebase.google.com/docs/gemini-in-firebase#how-gemini-in-firebase-uses-your-data 
+[info] 
+[info] i  Firebase optionally collects CLI and Emulator Suite usage and error reporting information to help improve our products. Data is collected in accordance with Google's privacy policy (https://policies.google.com/privacy) and is not used to identify you. 
+[info] 
+[info] Visit this URL on this device to log in:
+[info] https://accounts.google.com/o/oauth2/auth?client_id=563584335869-fgrhgmd47bqnekij5i8b5pr03ho849e6.apps.googleusercontent.com&scope=email%20openid%20https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fcloudplatformprojects.readonly%20https%3A%2F%2Fwww.googleapis.com%2Fauth%2Ffirebase%20https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fcloud-platform&response_type=code&state=1042796460&redirect_uri=http%3A%2F%2Flocalhost%3A9005
+[info] 
+[info] Waiting for authentication...
+[debug] [2026-06-23T11:34:22.710Z] >>> [apiv2][query] POST https://accounts.google.com/o/oauth2/token [none]
+[debug] [2026-06-23T11:34:22.711Z] >>> [apiv2][body] POST https://accounts.google.com/o/oauth2/token [omitted]
+[debug] [2026-06-23T11:34:22.934Z] Token Fetch Error: FirebaseError: FetchError: Invalid response body while trying to fetch https://accounts.google.com/o/oauth2/token: Premature close
+    at RetryOperation._fn (C:\Users\phong\AppData\Roaming\npm\node_modules\firebase-tools\lib\apiv2.js:317:88)
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+[error] Authentication Error: Your credentials are no longer valid. Please run firebase login --reauth
+
+For CI servers and headless environments, generate a new token with firebase login:ci
+[debug] [2026-06-23T11:34:22.937Z] >>> [apiv2][query] POST https://auth.firebase.tools/attest [none]
+[debug] [2026-06-23T11:34:22.937Z] >>> [apiv2][body] POST https://auth.firebase.tools/attest {"session_id":"cd0076f0-1622-4c2b-a0b6-14c5c0088950"}
+[debug] [2026-06-23T11:34:23.269Z] <<< [apiv2][status] POST https://auth.firebase.tools/attest 200
+[debug] [2026-06-23T11:34:23.270Z] <<< [apiv2][body] POST https://auth.firebase.tools/attest {"token":"isU7nr-iYuNDguUDIG5wM9p_9kCoeq8bx7cB-bSEUbU"}
+[info] 
+[info] To sign in to the Firebase CLI:
+[info] 
+[info] 1. Take note of your session ID:
+[info] 
+[info]    CD007
+[info] 
+[info] 2. Visit the URL below on any device and follow the instructions to get your code:
+[info] 
+[info]    https://auth.firebase.tools/login?code_challenge=xB5Su_ktZ-NsIjnIBgA0nI-svBkVwnaQeGHF-DzIUxA&session=cd0076f0-1622-4c2b-a0b6-14c5c0088950&attest=isU7nr-iYuNDguUDIG5wM9p_9kCoeq8bx7cB-bSEUbU
+[info] 
+[info] 3. Paste or enter the authorization code below once you have it:
+[info] 

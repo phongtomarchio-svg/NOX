@@ -1,0 +1,479 @@
+// ────────────────────────────────────────────────────────────────────────────
+// Nightlife platform — Prisma schema (Postgres + PostGIS)
+//
+// Note PostGIS: i campi `location` usano il tipo `geography(Point,4326)` non
+// nativamente tipizzato da Prisma → dichiarato come Unsupported. L'estensione
+// PostGIS e gli indici spaziali GIST sono creati nella migration SQL dedicata
+// (vedi prisma/migrations/* e docs/architecture.md). Le query "nearby" usano
+// ST_DWithin via $queryRaw nei service.
+// ────────────────────────────────────────────────────────────────────────────
+
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  url        = env("DATABASE_URL")
+  directUrl  = env("DIRECT_URL")
+  extensions = [postgis]
+}
+
+// ─── Enums ──────────────────────────────────────────────────────────────────
+
+enum UserRole {
+  USER
+  PR
+  VENUE_OWNER
+  ADMIN
+}
+
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+  UNDISCLOSED
+}
+
+enum VerificationStatus {
+  UNVERIFIED
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
+enum VenueType {
+  BAR
+  RESTAURANT
+  LOUNGE
+  CLUB
+  DISCO
+  BEACH_CLUB
+  RESORT
+  ROOFTOP
+  PUB
+}
+
+enum EventType {
+  PARTY
+  DJ_SET
+  APERITIVO
+  DINNER
+  OPENING
+  FESTIVAL
+  POOL_PARTY
+  OTHER
+}
+
+enum MusicType {
+  HOUSE
+  TECHNO
+  REGGAETON
+  COMMERCIAL
+  HIPHOP
+  LATIN
+  LIVE
+  MIXED
+  OTHER
+}
+
+enum SourceType {
+  GOOGLE_MAPS
+  INSTAGRAM
+  TIKTOK
+  FACEBOOK
+  EVENTBRITE
+  DICE
+  RESIDENT_ADVISOR
+  TICKETONE
+  OFFICIAL_SITE
+  MANUAL
+  OTHER
+}
+
+enum TableStatus {
+  OPEN
+  FULL
+  CLOSED
+  CANCELLED
+}
+
+enum MemberStatus {
+  PENDING
+  CONFIRMED
+  PAID
+  LEFT
+  REMOVED
+}
+
+enum GroupType {
+  NIGHT
+  DINNER
+  PRIVE
+  APERITIVO
+}
+
+enum GroupStatus {
+  OPEN
+  FULL
+  CLOSED
+  CANCELLED
+}
+
+enum ChatType {
+  PRIVATE
+  GROUP
+  EVENT
+  TABLE
+}
+
+enum PaymentStatus {
+  PENDING
+  PROCESSING
+  SUCCEEDED
+  FAILED
+  REFUNDED
+}
+
+enum ReportStatus {
+  OPEN
+  REVIEWING
+  RESOLVED
+  DISMISSED
+}
+
+// ─── Core: utenti ───────────────────────────────────────────────────────────
+
+model User {
+  id                String             @id @default(uuid()) @db.Uuid
+  role              UserRole           @default(USER)
+  name              String
+  email             String             @unique
+  phone             String?            @unique
+  passwordHash      String?            @map("password_hash")
+  birthDate         DateTime?          @map("birth_date") @db.Date
+  gender            Gender             @default(UNDISCLOSED)
+  city              String?
+  profilePhoto      String?            @map("profile_photo")
+  bio               String?
+  interests         String[]           @default([])
+  musicPreferences  MusicType[]        @default([]) @map("music_preferences")
+  budgetMin         Int?               @map("budget_min")
+  budgetMax         Int?               @map("budget_max")
+  languages         String[]           @default([])
+  emailVerified     Boolean            @default(false) @map("email_verified")
+  phoneVerified     Boolean            @default(false) @map("phone_verified")
+  verificationStatus VerificationStatus @default(UNVERIFIED) @map("verification_status")
+  trustScore        Int                @default(50) @map("trust_score")
+  // Ultima posizione nota (privata, mai esposta con precisione agli altri utenti)
+  lastLat           Float?             @map("last_lat")
+  lastLng           Float?             @map("last_lng")
+  location          Unsupported("geography(Point, 4326)")?
+  createdAt         DateTime           @default(now()) @map("created_at")
+  updatedAt         DateTime           @updatedAt @map("updated_at")
+  deletedAt         DateTime?          @map("deleted_at")
+
+  pr                Pr?
+  ownedVenues       Venue[]            @relation("VenueOwner")
+  createdTables     Table[]            @relation("TableCreator")
+  tableMemberships  TableMember[]
+  createdGroups     Group[]            @relation("GroupCreator")
+  groupMemberships  GroupMember[]
+  chatMemberships   ChatMember[]
+  messages          Message[]
+  payments          Payment[]
+  reportsMade       Report[]           @relation("Reporter")
+  reportsReceived   Report[]           @relation("Reported")
+  eventInterests    EventInterest[]
+
+  @@index([city])
+  @@map("users")
+}
+
+// ─── Locali ─────────────────────────────────────────────────────────────────
+
+model Venue {
+  id                 String             @id @default(uuid()) @db.Uuid
+  ownerId            String?            @map("owner_id") @db.Uuid
+  name               String
+  type               VenueType
+  description        String?
+  address            String?
+  city               String?
+  country            String?            @default("IT")
+  latitude           Float?
+  longitude          Float?
+  location           Unsupported("geography(Point, 4326)")?
+  phone              String?
+  website            String?
+  instagramUrl       String?            @map("instagram_url")
+  tiktokUrl          String?            @map("tiktok_url")
+  googleMapsUrl      String?            @map("google_maps_url")
+  averagePrice       Int?               @map("average_price")
+  targetAgeMin       Int?               @map("target_age_min")
+  targetAgeMax       Int?               @map("target_age_max")
+  musicTypes         MusicType[]        @default([]) @map("music_types")
+  dressCode          String?            @map("dress_code")
+  verificationStatus VerificationStatus @default(UNVERIFIED) @map("verification_status")
+  createdAt          DateTime           @default(now()) @map("created_at")
+  updatedAt          DateTime           @updatedAt @map("updated_at")
+  deletedAt          DateTime?          @map("deleted_at")
+
+  owner              User?              @relation("VenueOwner", fields: [ownerId], references: [id])
+  events             Event[]
+  prs                PrVenue[]
+
+  @@index([city])
+  @@index([type])
+  @@map("venues")
+}
+
+// ─── Eventi ─────────────────────────────────────────────────────────────────
+
+model Event {
+  id               String     @id @default(uuid()) @db.Uuid
+  venueId          String     @map("venue_id") @db.Uuid
+  title            String
+  description      String?
+  startDatetime    DateTime   @map("start_datetime")
+  endDatetime      DateTime?  @map("end_datetime")
+  eventType        EventType  @default(OTHER) @map("event_type")
+  musicType        MusicType? @map("music_type")
+  priceMin         Int?       @map("price_min")
+  priceMax         Int?       @map("price_max")
+  tableAvailable   Boolean    @default(false) @map("table_available")
+  priveAvailable   Boolean    @default(false) @map("prive_available")
+  ageTargetMin     Int?       @map("age_target_min")
+  ageTargetMax     Int?       @map("age_target_max")
+  dressCode        String?    @map("dress_code")
+  sourceUrl        String?    @map("source_url")
+  sourceType       SourceType @default(MANUAL) @map("source_type")
+  aiConfidenceScore Float?    @map("ai_confidence_score")
+  prConfirmed      Boolean    @default(false) @map("pr_confirmed")
+  venueConfirmed   Boolean    @default(false) @map("venue_confirmed")
+  userConfirmed    Boolean    @default(false) @map("user_confirmed")
+  nightScore       Int        @default(0) @map("night_score")
+  createdAt        DateTime   @default(now()) @map("created_at")
+  updatedAt        DateTime   @updatedAt @map("updated_at")
+  deletedAt        DateTime?  @map("deleted_at")
+
+  venue            Venue          @relation(fields: [venueId], references: [id])
+  tables           Table[]
+  groups           Group[]
+  interests        EventInterest[]
+
+  @@index([startDatetime])
+  @@index([venueId])
+  @@index([nightScore])
+  @@map("events")
+}
+
+model EventInterest {
+  id        String   @id @default(uuid()) @db.Uuid
+  eventId   String   @map("event_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at")
+
+  event     Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([eventId, userId])
+  @@map("event_interests")
+}
+
+// ─── PR ─────────────────────────────────────────────────────────────────────
+
+model Pr {
+  id                 String             @id @default(uuid()) @db.Uuid
+  userId             String             @unique @map("user_id") @db.Uuid
+  displayName        String             @map("display_name")
+  phone              String?
+  instagramUrl       String?            @map("instagram_url")
+  verificationStatus VerificationStatus @default(PENDING) @map("verification_status")
+  rating             Float              @default(0)
+  createdAt          DateTime           @default(now()) @map("created_at")
+  updatedAt          DateTime           @updatedAt @map("updated_at")
+
+  user               User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  venues             PrVenue[]
+
+  @@map("prs")
+}
+
+model PrVenue {
+  prId    String @map("pr_id") @db.Uuid
+  venueId String @map("venue_id") @db.Uuid
+
+  pr      Pr     @relation(fields: [prId], references: [id], onDelete: Cascade)
+  venue   Venue  @relation(fields: [venueId], references: [id], onDelete: Cascade)
+
+  @@id([prId, venueId])
+  @@map("pr_venues")
+}
+
+// ─── Tavoli / Privé ─────────────────────────────────────────────────────────
+
+model Table {
+  id              String        @id @default(uuid()) @db.Uuid
+  eventId         String        @map("event_id") @db.Uuid
+  creatorUserId   String        @map("creator_user_id") @db.Uuid
+  title           String
+  totalSeats      Int           @map("total_seats")
+  availableSeats  Int           @map("available_seats")
+  priceTotal      Int           @map("price_total")
+  pricePerPerson  Int?          @map("price_per_person")
+  genderPreference Gender?      @map("gender_preference")
+  ageMin          Int?          @map("age_min")
+  ageMax          Int?          @map("age_max")
+  status          TableStatus   @default(OPEN)
+  createdAt       DateTime      @default(now()) @map("created_at")
+  updatedAt       DateTime      @updatedAt @map("updated_at")
+
+  event           Event         @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  creator         User          @relation("TableCreator", fields: [creatorUserId], references: [id])
+  members         TableMember[]
+
+  @@index([eventId])
+  @@index([status])
+  @@map("tables")
+}
+
+model TableMember {
+  id         String       @id @default(uuid()) @db.Uuid
+  tableId    String       @map("table_id") @db.Uuid
+  userId     String       @map("user_id") @db.Uuid
+  status     MemberStatus @default(PENDING)
+  amountPaid Int          @default(0) @map("amount_paid")
+  joinedAt   DateTime     @default(now()) @map("joined_at")
+
+  table      Table        @relation(fields: [tableId], references: [id], onDelete: Cascade)
+  user       User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([tableId, userId])
+  @@map("table_members")
+}
+
+// ─── Gruppi serata ──────────────────────────────────────────────────────────
+
+model Group {
+  id            String        @id @default(uuid()) @db.Uuid
+  creatorUserId String        @map("creator_user_id") @db.Uuid
+  eventId       String?       @map("event_id") @db.Uuid
+  title         String
+  description   String?
+  groupType     GroupType     @default(NIGHT) @map("group_type")
+  maxPeople     Int           @map("max_people")
+  currentPeople Int           @default(1) @map("current_people")
+  ageMin        Int?          @map("age_min")
+  ageMax        Int?          @map("age_max")
+  budgetMin     Int?          @map("budget_min")
+  budgetMax     Int?          @map("budget_max")
+  status        GroupStatus   @default(OPEN)
+  createdAt     DateTime      @default(now()) @map("created_at")
+  updatedAt     DateTime      @updatedAt @map("updated_at")
+
+  creator       User          @relation("GroupCreator", fields: [creatorUserId], references: [id])
+  event         Event?        @relation(fields: [eventId], references: [id])
+  members       GroupMember[]
+
+  @@index([eventId])
+  @@index([status])
+  @@map("groups")
+}
+
+model GroupMember {
+  id       String       @id @default(uuid()) @db.Uuid
+  groupId  String       @map("group_id") @db.Uuid
+  userId   String       @map("user_id") @db.Uuid
+  status   MemberStatus @default(CONFIRMED)
+  joinedAt DateTime     @default(now()) @map("joined_at")
+
+  group    Group        @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  user     User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([groupId, userId])
+  @@map("group_members")
+}
+
+// ─── Chat ───────────────────────────────────────────────────────────────────
+
+model Chat {
+  id        String       @id @default(uuid()) @db.Uuid
+  type      ChatType
+  // Riferimento polimorfico opzionale all'entità (event/table/group) di origine
+  refId     String?      @map("ref_id") @db.Uuid
+  createdAt DateTime     @default(now()) @map("created_at")
+
+  members   ChatMember[]
+  messages  Message[]
+
+  @@index([type, refId])
+  @@map("chats")
+}
+
+model ChatMember {
+  chatId   String   @map("chat_id") @db.Uuid
+  userId   String   @map("user_id") @db.Uuid
+  joinedAt DateTime @default(now()) @map("joined_at")
+  lastRead DateTime? @map("last_read")
+
+  chat     Chat     @relation(fields: [chatId], references: [id], onDelete: Cascade)
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([chatId, userId])
+  @@map("chat_members")
+}
+
+model Message {
+  id           String    @id @default(uuid()) @db.Uuid
+  chatId       String    @map("chat_id") @db.Uuid
+  senderUserId String    @map("sender_user_id") @db.Uuid
+  messageText  String?   @map("message_text")
+  mediaUrl     String?   @map("media_url")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  deletedAt    DateTime? @map("deleted_at")
+
+  chat         Chat      @relation(fields: [chatId], references: [id], onDelete: Cascade)
+  sender       User      @relation(fields: [senderUserId], references: [id])
+
+  @@index([chatId, createdAt])
+  @@map("messages")
+}
+
+// ─── Pagamenti ──────────────────────────────────────────────────────────────
+
+model Payment {
+  id              String        @id @default(uuid()) @db.Uuid
+  userId          String        @map("user_id") @db.Uuid
+  tableId         String?       @map("table_id") @db.Uuid
+  eventId         String?       @map("event_id") @db.Uuid
+  amount          Int // in centesimi
+  currency        String        @default("EUR")
+  status          PaymentStatus @default(PENDING)
+  stripePaymentId String?       @map("stripe_payment_id")
+  createdAt       DateTime      @default(now()) @map("created_at")
+
+  user            User          @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@index([status])
+  @@map("payments")
+}
+
+// ─── Segnalazioni / moderazione ─────────────────────────────────────────────
+
+model Report {
+  id             String       @id @default(uuid()) @db.Uuid
+  reporterUserId String       @map("reporter_user_id") @db.Uuid
+  reportedUserId String       @map("reported_user_id") @db.Uuid
+  reason         String
+  status         ReportStatus @default(OPEN)
+  createdAt      DateTime     @default(now()) @map("created_at")
+
+  reporter       User         @relation("Reporter", fields: [reporterUserId], references: [id])
+  reported       User         @relation("Reported", fields: [reportedUserId], references: [id])
+
+  @@index([status])
+  @@map("reports")
+}
